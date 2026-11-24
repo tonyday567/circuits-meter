@@ -35,8 +35,8 @@ module Circuit.Meter
   )
 where
 
+import Circuit.Body (Body (..))
 import Circuit.Category (K (..))
-import Circuit.Machine (Body (..))
 import Circuit.Syntax (Syntax (Lift), eval)
 import Circuit.Tensor (Const (..))
 import Circuit.Trace (FreeTrace)

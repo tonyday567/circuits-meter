@@ -3,9 +3,11 @@
 -- | Exact witnesses for 'Circuit.Meter'.
 module Main where
 
+import Circuit.Body (Body (..), fuse)
 import Circuit.Category (K (..), (.>))
-import Circuit.Machine (Body (..), Moore, MooreT (..), Step (..), fold, foldProcess, fuse, scan, scanProcess, scanT)
+import Circuit.Machine (Moore (..), MooreT (..), fold, foldProcess, scan, scanProcess, scanT)
 import Circuit.Meter
+import Circuit.Step (Step (..))
 import Circuit.Syntax (eval)
 import Circuit.Tensor (Const (..), unConst)
 import Control.Exception (evaluate)
@@ -202,7 +204,8 @@ v12 = do
 -- V1/V2 above remain the nShot half of the same surface.
 machineSurface :: IO ()
 machineSurface = do
-  let body = Body id (uncurry (+)) Const :: Moore (,) Int (->) Int Int
+  let body = Moore id (uncurry (+)) id :: Moore (,) Int (->) Int Int
+      fusedBody = Body id (uncurry (+)) Const :: Body (,) Const Int Int (->) Int Int
       sealed = MooreT body
       tape = [1, 2, 3, 4] :: [Int]
   checkEqual
@@ -217,7 +220,7 @@ machineSurface = do
     "V13: a three-element prefix of a longer tape demands only its prefix"
     [1, 3, 6]
     (take 3 (scanProcess body (1 : 2 : 3 : error "tape over-demand")))
-  let Step f = fuse body
+  let Step f = fuse fusedBody
   checkEqual
     "V13: the fused tick commits and emits in one arrow"
     7
