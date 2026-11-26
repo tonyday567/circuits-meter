@@ -3,11 +3,9 @@
 -- | Exact witnesses for 'Circuit.Meter'.
 module Main where
 
-import Circuit.Body (Body (..), fuse)
+import Circuit.Channel (Body, Channel (..), Moore, Step (..), foldM, fuse, scanM)
 import Circuit.Category (K (..), (.>))
-import Circuit.Machine (Moore (..), MooreT (..), fold, foldProcess, scan, scanProcess, scanT)
 import Circuit.Meter
-import Circuit.Step (Step (..))
 import Circuit.Syntax (eval)
 import Circuit.Tensor (Const (..), unConst)
 import Control.Exception (evaluate)
@@ -28,10 +26,11 @@ checkEqual name expected actual = do
 
 listMeter :: Meter IO [Int] Int [Int]
 listMeter =
-  Body
-    (K \a -> pure [a])
-    (K \(ch, a) -> pure (ch <> [a]))
-    (K \ch -> pure (Const ch))
+  ( K \a -> pure [a],
+    Channel
+      (K \(ch, a) -> pure (ch <> [a]))
+      (K \ch -> pure ((), ch))
+  )
 
 v1 :: IO ()
 v1 = do
@@ -48,13 +47,14 @@ v2 :: IO ()
 v2 = do
   emits <- newIORef (0 :: Int)
   let meter =
-        Body
-          (K \a -> pure a)
-          (K \(ch, a) -> pure (ch + a))
-          ( K \ch -> do
-              modifyIORef' emits (+ 1)
-              pure (Const ch)
-          )
+        ( K \a -> pure a,
+          Channel
+            (K \(ch, a) -> pure (ch + a))
+            ( K \ch -> do
+                modifyIORef' emits (+ 1)
+                pure ((), ch)
+            )
+        )
   one <- nShot 1 meter (2 :: Int)
   multiple <- nShot 3 meter 2
   empty <- nShot 0 meter 2
@@ -199,27 +199,25 @@ v12 = do
   actual <- readIORef calls
   checkEqual "V12: warmup kinds stay separate and payload counts are exact" 3 actual
 
--- | The smallest public machine surface, exercised on one pure sum body: the
--- visible and sealed runners, both folds, the fused tick, and prefix demand.
--- V1/V2 above remain the nShot half of the same surface.
+-- | The canonical pure machine surface, exercised on one sum body: seeded
+-- scan/fold, the fused tick, and prefix demand. V1/V2 cover the nShot schedule.
 machineSurface :: IO ()
 machineSurface = do
-  let body = Moore id (uncurry (+)) id :: Moore (,) Int (->) Int Int
-      fusedBody = Body id (uncurry (+)) Const :: Body (,) Const Int Int (->) Int Int
-      sealed = MooreT body
+  let machine = Channel (uncurry (+)) ((),) :: Moore (,) Int (->) Int Int
+      fusedBody = Channel (uncurry (+)) Const :: Body (,) Const Int Int (->) Int Int
       tape = [1, 2, 3, 4] :: [Int]
   checkEqual
-    "V13: empty and finite runners agree on the visible and sealed paths"
-    ([], [], [], [1, 3, 6, 10], [1, 3, 6, 10], [1, 3, 6, 10])
-    (scanProcess body [], scan sealed [], scanT sealed [], scanProcess body tape, scan sealed tape, scanT sealed tape)
+    "V13: empty and finite scans include the initial observation"
+    ([0], [0, 1, 3, 6, 10])
+    (scanM 0 machine [], scanM 0 machine tape)
   checkEqual
-    "V13: folds keep the final post-commit value and nothing on an empty tape"
-    (Nothing, Just 10, Nothing, Just 10)
-    (foldProcess body [], foldProcess body tape, fold sealed [], fold sealed tape)
+    "V13: folds return the final observation, including the seed on empty input"
+    (0, 10)
+    (foldM 0 machine [], foldM 0 machine tape)
   checkEqual
-    "V13: a three-element prefix of a longer tape demands only its prefix"
-    [1, 3, 6]
-    (take 3 (scanProcess body (1 : 2 : 3 : error "tape over-demand")))
+    "V13: a four-element prefix demands only the seed and three inputs"
+    [0, 1, 3, 6]
+    (take 4 (scanM 0 machine (1 : 2 : 3 : error "tape over-demand")))
   let Step f = fuse fusedBody
   checkEqual
     "V13: the fused tick commits and emits in one arrow"

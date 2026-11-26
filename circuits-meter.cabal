@@ -11,7 +11,7 @@ homepage: https://github.com/tonyday567/circuits-meter#readme
 bug-reports: https://github.com/tonyday567/circuits-meter/issues
 synopsis: Input-seeded and pipeline performance measurement
 description:
-  Performance measurement as an input-seeded 'Circuit.Machine.Body'.
+  Performance measurement with an initial arrow and recurrent Moore channel.
   Repeated runners preserve first-input and final-emission semantics.
   Time and raw or GC-forced RTS allocation observations retain chronological
   samples and the latest result. Raw clocks and explicit clock/payload warmup

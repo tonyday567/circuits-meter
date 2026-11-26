@@ -11,7 +11,7 @@ One public module owns the library:
 Circuit.Meter — nShot, raw clock access, time/space meters, warmup, pipeline markers
 ```
 
-`Meter m ch a o` is a `Body (,) Const ch ch (K m) a o`. Body is the representation, not the public module taxonomy. Its first input runs `init`; later inputs run `commit`; `emit` runs once at the end of a non-empty run.
+`Meter m ch a o` pairs an initial `K m a ch` arrow with a `Moore (,) ch (K m) a o`. Its first input runs the initial arrow; later inputs run `commit`; `emit` runs once at the end of a non-empty run.
 
 ## core runner
 
@@ -85,13 +85,13 @@ fare gate --docspec
 cabal run circuits-examples-axioma
 ```
 
-The 12 core witnesses pin first input, zero/exact runs, emit count, raw elapsed arithmetic, continuous samples, pipeline laps/totals/gaps/order, raw and GC-forced allocation, and separate warmup counts. The examples oracle includes `example-meter` and the canonical Words execution.
+The 13 core witnesses pin first input, zero/exact runs, emit count, raw elapsed arithmetic, continuous samples, pipeline laps/totals/gaps/order, raw and GC-forced allocation, and separate warmup counts. The examples oracle includes `example-meter` and the canonical Words execution.
 
 ## measurement traps
 
 - Compile with optimisation. GHCi uses different evaluation and code generation.
 - Do not mix clock and payload warmup or assume either has a default.
-- Do not compare continuous Body samples with independent two-stamp brackets as though they were identical measurements.
+- Do not compare continuous meter samples with independent two-stamp brackets as though they were identical measurements.
 - Forcing between pipeline stages can prevent fusion and change the program being measured.
 - GC-forced samples are not pure workload attribution: GC, instrumentation, sharing, and earlier work still matter.
 - Low-resolution clock readings and GC tails belong in the interpretation, not hidden behind a single average.

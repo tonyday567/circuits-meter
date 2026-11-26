@@ -35,10 +35,9 @@ module Circuit.Meter
   )
 where
 
-import Circuit.Body (Body (..))
+import Circuit.Channel (Channel (..), Moore)
 import Circuit.Category (K (..))
 import Circuit.Syntax (Syntax (Lift), eval)
-import Circuit.Tensor (Const (..))
 import Circuit.Trace (FreeTrace)
 import Circuit.Traced (Trace)
 import Control.Exception (evaluate)
@@ -52,20 +51,21 @@ import System.Clock
 import System.Mem (performGC)
 import Prelude hiding (init)
 
--- | A diagonal, input-seeded machine whose final observation is emitted from
--- the fresh channel.
-type Meter m ch a o = Body (,) Const ch ch (K m) a o
+-- | An input-initialised, recurrent Moore machine whose final observation is
+-- emitted from the fresh channel. The initial arrow stays outside 'Moore';
+-- 'nShot' supplies the final-only schedule.
+type Meter m ch a o = (K m a ch, Moore (,) ch (K m) a o)
 
 -- | Initialise with the first input and commit the remaining n−1 identical
 -- inputs directly, without constructing an input tape. Zero and negative
 -- counts perform no init, commit, or emit and produce no observation.
 nShot :: (Monad m) => Int -> Meter m ch a o -> a -> m (Maybe o)
-nShot n (Body (K j) (K k) (K e)) a
+nShot n (K j, Channel (K k) (K e)) a
   | n <= 0 = pure Nothing
   | otherwise = do
       initial <- j a
       ch <- commits n initial
-      Const o <- e ch
+      o <- snd <$> e ch
       pure (Just o)
   where
     commits 1 ch = pure ch
@@ -123,19 +123,19 @@ time f = timeIO (evaluate . f . hold)
 -- intervals include runner work between commits.
 timeIO :: (a -> IO b) -> Meter IO (TimeSpec, ([Nanos], b)) a ([Nanos], b)
 timeIO action =
-  Body
-    ( K \a -> do
-        before <- stamp
-        b <- action a
-        after <- stamp
-        pure (after, ([elapsed before after], b))
-    )
-    ( K \((before, (observations, _)), a) -> do
-        b <- action a
-        after <- stamp
-        pure (after, (elapsed before after : observations, b))
-    )
-    (K \(_, (observations, b)) -> pure (Const (reverse observations, b)))
+  ( K \a -> do
+      before <- stamp
+      b <- action a
+      after <- stamp
+      pure (after, ([elapsed before after], b)),
+    Channel
+      ( K \((before, (observations, _)), a) -> do
+          b <- action a
+          after <- stamp
+          pure (after, (elapsed before after : observations, b))
+      )
+      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+  )
 
 -- | Sample continuous raw RTS allocation deltas around an IO action. Requires
 -- @+RTS -T@. No GC is forced. Deltas can include instrumentation allocation,
@@ -143,19 +143,19 @@ timeIO action =
 -- the payload.
 spaceIO :: (a -> IO b) -> Meter IO (Word64, ([Bytes], b)) a ([Bytes], b)
 spaceIO action =
-  Body
-    ( K \a -> do
-        before <- allocationStamp
-        b <- action a
-        after <- allocationStamp
-        pure (after, ([Bytes (after - before)], b))
-    )
-    ( K \((before, (observations, _)), a) -> do
-        b <- action a
-        after <- allocationStamp
-        pure (after, (Bytes (after - before) : observations, b))
-    )
-    (K \(_, (observations, b)) -> pure (Const (reverse observations, b)))
+  ( K \a -> do
+      before <- allocationStamp
+      b <- action a
+      after <- allocationStamp
+      pure (after, ([Bytes (after - before)], b)),
+    Channel
+      ( K \((before, (observations, _)), a) -> do
+          b <- action a
+          after <- allocationStamp
+          pure (after, (Bytes (after - before) : observations, b))
+      )
+      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+  )
 
 -- | Sample allocation like 'spaceIO', but run 'performGC' before every RTS
 -- sample. GC adds work and latency; allocation deltas still include possible
@@ -163,38 +163,38 @@ spaceIO action =
 -- payload totals. Requires @+RTS -T@.
 spaceGCIO :: (a -> IO b) -> Meter IO (Word64, ([Bytes], b)) a ([Bytes], b)
 spaceGCIO action =
-  Body
-    ( K \a -> do
-        before <- allocationGCStamp
-        b <- action a
-        after <- allocationGCStamp
-        pure (after, ([Bytes (after - before)], b))
-    )
-    ( K \((before, (observations, _)), a) -> do
-        b <- action a
-        after <- allocationGCStamp
-        pure (after, (Bytes (after - before) : observations, b))
-    )
-    (K \(_, (observations, b)) -> pure (Const (reverse observations, b)))
+  ( K \a -> do
+      before <- allocationGCStamp
+      b <- action a
+      after <- allocationGCStamp
+      pure (after, ([Bytes (after - before)], b)),
+    Channel
+      ( K \((before, (observations, _)), a) -> do
+          b <- action a
+          after <- allocationGCStamp
+          pure (after, (Bytes (after - before) : observations, b))
+      )
+      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+  )
 
 -- | Sample continuous elapsed-time and raw RTS allocation intervals around the
 -- same IO action. Later intervals include runner work. Allocation attribution
 -- has the same limits as 'spaceIO'. Requires @+RTS -T@.
 timeSpaceIO :: (a -> IO b) -> Meter IO ((TimeSpec, Word64), ([(Nanos, Bytes)], b)) a ([(Nanos, Bytes)], b)
 timeSpaceIO action =
-  Body
-    ( K \a -> do
-        before <- readTimeSpace
-        b <- action a
-        after <- readTimeSpace
-        pure (after, ([measure before after], b))
-    )
-    ( K \((before, (observations, _)), a) -> do
-        b <- action a
-        after <- readTimeSpace
-        pure (after, (measure before after : observations, b))
-    )
-    (K \(_, (observations, b)) -> pure (Const (reverse observations, b)))
+  ( K \a -> do
+      before <- readTimeSpace
+      b <- action a
+      after <- readTimeSpace
+      pure (after, ([measure before after], b)),
+    Channel
+      ( K \((before, (observations, _)), a) -> do
+          b <- action a
+          after <- readTimeSpace
+          pure (after, (measure before after : observations, b))
+      )
+      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+  )
   where
     measure (t0, a0) (t1, a1) = (elapsed t0 t1, Bytes (a1 - a0))
 
@@ -204,19 +204,19 @@ timeSpaceIO action =
 -- and earlier work, and is not a guaranteed payload total. Requires @+RTS -T@.
 timeSpaceGCIO :: (a -> IO b) -> Meter IO ((TimeSpec, Word64), ([(Nanos, Bytes)], b)) a ([(Nanos, Bytes)], b)
 timeSpaceGCIO action =
-  Body
-    ( K \a -> do
-        before <- readTimeSpaceGC
-        b <- action a
-        after <- readTimeSpaceGC
-        pure (after, ([measure before after], b))
-    )
-    ( K \((before, (observations, _)), a) -> do
-        b <- action a
-        after <- readTimeSpaceGC
-        pure (after, (measure before after : observations, b))
-    )
-    (K \(_, (observations, b)) -> pure (Const (reverse observations, b)))
+  ( K \a -> do
+      before <- readTimeSpaceGC
+      b <- action a
+      after <- readTimeSpaceGC
+      pure (after, ([measure before after], b)),
+    Channel
+      ( K \((before, (observations, _)), a) -> do
+          b <- action a
+          after <- readTimeSpaceGC
+          pure (after, (measure before after : observations, b))
+      )
+      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+  )
   where
     measure (t0, a0) (t1, a1) = (elapsed t0 t1, Bytes (a1 - a0))
 

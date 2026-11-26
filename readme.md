@@ -2,7 +2,7 @@
 
 Performance measurement as an input-seeded circuit machine, with labelled pipeline observations.
 
-`Circuit.Meter` is self-contained. Its `Meter` is a diagonal `Circuit.Machine.Body`: `init` handles the first input, `commit` handles later inputs, and `emit` observes the final fresh channel.
+`Circuit.Meter` is self-contained. Its `Meter` pairs an initial `K m a ch` arrow with a recurrent `Moore (,) ch (K m) a o`: the initial arrow handles the first input, `commit` handles later inputs, and `emit` observes the final fresh channel.
 
 ## Repeated measurement
 
@@ -13,7 +13,7 @@ samples <- nShot 1000 (timeIO action) input
 -- Maybe ([Nanos], b)
 ```
 
-Positive `nShot n` is `init → commit × (n−1) → emit`, using the same input without allocating an input tape. Non-positive counts return `Nothing` without running any leg. There is deliberately no separate one-shot runner: use `nShot 1` when that boundary is needed.
+Positive `nShot n` is `initial → commit × (n−1) → emit`, using the same input without allocating an input tape. Non-positive counts return `Nothing` without running any leg. There is deliberately no separate one-shot runner: use `nShot 1` when that boundary is needed.
 
 Pedagogic `count` and fuelled `converge` witnesses live in `example-meter` in `circuits-examples`. Their monoidal count combines each new result into the old channel; `First`, `Last`, `Sum`, and list wrappers select retention.
 
@@ -86,4 +86,4 @@ cabal build all
 cabal run circuits-examples-axioma
 ```
 
-The core executable runs 12 meter witnesses. Use compiled optimised executables for performance claims; GHCi timing is not benchmark evidence. Allocation measurement needs `-rtsopts` at build time and `+RTS -T` at run time.
+The core executable runs 13 meter witnesses. Use compiled optimised executables for performance claims; GHCi timing is not benchmark evidence. Allocation measurement needs `-rtsopts` at build time and `+RTS -T` at run time.
