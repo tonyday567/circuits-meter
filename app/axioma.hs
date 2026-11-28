@@ -7,7 +7,7 @@ import Circuit.Channel (Body, Channel (..), Moore, Step (..), foldM, fuse, scanM
 import Circuit.Category (K (..), (.>))
 import Circuit.Meter
 import Circuit.Syntax (eval)
-import Circuit.Tensor (Const (..), unConst)
+import Circuit.Tensor (Const (..))
 import Control.Exception (evaluate)
 import Data.IORef
 import Data.Map.Strict qualified as Map
@@ -222,7 +222,7 @@ machineSurface = do
   checkEqual
     "V13: the fused tick commits and emits in one arrow"
     7
-    (unConst (f (3, 4)))
+    (payload (f (3, 4)))
 
 main :: IO ()
 main = do
