@@ -57,19 +57,3 @@ library
   ghc-options:
     -Wall
     -Wcompat
-
-executable circuits-meter-axioma
-  default-language: GHC2024
-  main-is: axioma.hs
-  hs-source-dirs: app
-  build-depends:
-    base >=4.20 && <5,
-    circuits,
-    circuits-meter,
-    clock,
-    containers,
-
-  ghc-options:
-    -Wall
-    -Wcompat
-    -rtsopts

@@ -35,8 +35,8 @@ module Circuit.Meter
   )
 where
 
-import Circuit.Channel (Channel (..), Moore)
 import Circuit.Category (K (..))
+import Circuit.Channel (Channel (..), Moore)
 import Circuit.Syntax (Syntax (Lift), eval)
 import Circuit.Trace (FreeTrace)
 import Circuit.Traced (Trace)

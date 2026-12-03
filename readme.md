@@ -79,11 +79,10 @@ Words also compares separate lazy stages, separately forced stages, and a fused 
 ```bash
 cd ~/haskell/circuits-meter
 cabal build all
-cabal run circuits-meter-axioma -- +RTS -T
 
 cd ~/haskell/circuits-examples
 cabal build all
 cabal run circuits-examples-axioma
 ```
 
-The core executable runs 13 meter witnesses. Use compiled optimised executables for performance claims; GHCi timing is not benchmark evidence. Allocation measurement needs `-rtsopts` at build time and `+RTS -T` at run time.
+Use compiled optimised executables for performance claims; GHCi timing is not benchmark evidence. Allocation measurement needs `-rtsopts` at build time and `+RTS -T` at run time.
