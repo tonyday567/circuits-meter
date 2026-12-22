@@ -134,7 +134,7 @@ timeIO action =
           after <- stamp
           pure (after, (elapsed before after : observations, b))
       )
-      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+      (K \ch@(_, (observations, b)) -> pure (ch, (reverse observations, b)))
   )
 
 -- | Sample continuous raw RTS allocation deltas around an IO action. Requires
@@ -154,7 +154,7 @@ spaceIO action =
           after <- allocationStamp
           pure (after, (Bytes (after - before) : observations, b))
       )
-      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+      (K \ch@(_, (observations, b)) -> pure (ch, (reverse observations, b)))
   )
 
 -- | Sample allocation like 'spaceIO', but run 'performGC' before every RTS
@@ -174,7 +174,7 @@ spaceGCIO action =
           after <- allocationGCStamp
           pure (after, (Bytes (after - before) : observations, b))
       )
-      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+      (K \ch@(_, (observations, b)) -> pure (ch, (reverse observations, b)))
   )
 
 -- | Sample continuous elapsed-time and raw RTS allocation intervals around the
@@ -193,7 +193,7 @@ timeSpaceIO action =
           after <- readTimeSpace
           pure (after, (measure before after : observations, b))
       )
-      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+      (K \ch@(_, (observations, b)) -> pure (ch, (reverse observations, b)))
   )
   where
     measure (t0, a0) (t1, a1) = (elapsed t0 t1, Bytes (a1 - a0))
@@ -215,7 +215,7 @@ timeSpaceGCIO action =
           after <- readTimeSpaceGC
           pure (after, (measure before after : observations, b))
       )
-      (K \(_, (observations, b)) -> pure ((), (reverse observations, b)))
+      (K \ch@(_, (observations, b)) -> pure (ch, (reverse observations, b)))
   )
   where
     measure (t0, a0) (t1, a1) = (elapsed t0 t1, Bytes (a1 - a0))
