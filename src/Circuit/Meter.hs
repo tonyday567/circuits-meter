@@ -37,9 +37,9 @@ where
 
 import Circuit.Category (K (..))
 import Circuit.Channel (Channel (..), Moore)
+import Circuit.Knot (FreeTrace)
 import Circuit.Syntax (Syntax (Lift), eval)
-import Circuit.Trace (FreeTrace)
-import Circuit.Traced (Trace)
+import Circuit.Trace (Trace)
 import Control.Exception (evaluate)
 import Control.Monad (replicateM_, void)
 import Data.Int (Int64)
